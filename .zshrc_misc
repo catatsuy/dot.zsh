@@ -47,3 +47,64 @@ function tmux-session-refresh () {
     eval export $(tmux show-env | sed -n 's/$/"/; s/=/="/p')
   fi
 }
+
+wt() {
+  local root ghq_root rel branch base wt_dir dest line
+
+  root="$(git rev-parse --show-toplevel 2>/dev/null)"
+  if [[ -z "$root" ]]; then
+    print -u2 "wt: not inside a git repository"
+    return 1
+  fi
+
+  # 引数なし: worktree を選んで移動
+  if [[ $# -eq 0 ]]; then
+    dest="$(
+      git -C "$root" worktree list --porcelain |
+      while IFS= read -r line; do
+        [[ "$line" == "worktree "* ]] &&
+          print -r -- "${line#worktree }"
+      done |
+      peco
+    )"
+
+    if [[ -z "$dest" ]]; then
+      print -u2 "wt: no worktree selected"
+      return 1
+    fi
+
+    cd "$dest" || return 1
+    return
+  fi
+
+  branch="$1"
+  base="$2"
+
+  ghq_root="$(ghq root)"
+
+  if [[ "$root" == "$ghq_root/"* ]]; then
+    rel="${root#$ghq_root/}"
+  else
+    rel="${root:t}"
+  fi
+
+  wt_dir="$HOME/worktrees/$rel/${branch//\//-}"
+
+  mkdir -p "${wt_dir:h}" || {
+    print -u2 "wt: failed to create ${wt_dir:h}"
+    return 1
+  }
+
+  if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
+    print "Using existing branch: $branch"
+    git -C "$root" worktree add "$wt_dir" "$branch" || return 1
+  elif [[ -n "$base" ]]; then
+    print "Creating $branch from $base"
+    git -C "$root" worktree add -b "$branch" "$wt_dir" "$base" || return 1
+  else
+    print "Creating $branch from HEAD"
+    git -C "$root" worktree add -b "$branch" "$wt_dir" || return 1
+  fi
+
+  cd "$wt_dir" || return 1
+}

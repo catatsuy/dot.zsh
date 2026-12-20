@@ -49,7 +49,7 @@ function tmux-session-refresh () {
 }
 
 wt() {
-  local root ghq_root rel branch base wt_dir dest line
+  local root main_root worktrees ghq_root rel branch base wt_dir dest line
 
   root="$(git rev-parse --show-toplevel 2>/dev/null)"
   if [[ -z "$root" ]]; then
@@ -57,16 +57,17 @@ wt() {
     return 1
   fi
 
+  worktrees="$(git -C "$root" worktree list --porcelain)" || return 1
+
   # 引数なし: worktree を選んで移動
   if [[ $# -eq 0 ]]; then
     dest="$(
-      git -C "$root" worktree list --porcelain |
       while IFS= read -r line; do
         [[ "$line" == "worktree "* ]] &&
           print -r -- "${line#worktree }"
-      done |
+      done <<< "$worktrees" |
       peco
-    )"
+    )" || return 1
 
     if [[ -z "$dest" ]]; then
       print -u2 "wt: no worktree selected"
@@ -80,12 +81,30 @@ wt() {
   branch="$1"
   base="$2"
 
-  ghq_root="$(ghq root)"
+  # 既にチェックアウトされているブランチはその worktree に移動
+  while IFS= read -r line; do
+    case "$line" in
+      'worktree '*) dest="${line#worktree }" ;;
+      "branch refs/heads/$branch")
+        cd "$dest"
+        return
+        ;;
+    esac
+  done <<< "$worktrees"
 
-  if [[ "$root" == "$ghq_root/"* ]]; then
-    rel="${root#$ghq_root/}"
+  # 一覧の先頭はメインの worktree。作成起点は現在の root のまま
+  main_root="${worktrees%%$'\n'*}"
+  main_root="${main_root#worktree }"
+
+  if ! ghq_root="$(ghq root)" || [[ -z "$ghq_root" ]]; then
+    print -u2 "wt: failed to get ghq root"
+    return 1
+  fi
+
+  if [[ "$main_root" == "$ghq_root/"* ]]; then
+    rel="${main_root#$ghq_root/}"
   else
-    rel="${root:t}"
+    rel="${main_root:t}"
   fi
 
   wt_dir="$HOME/worktrees/$rel/${branch//\//-}"

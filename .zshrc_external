@@ -91,9 +91,19 @@ if [ -d /usr/local/go ]; then
   export PATH=/usr/local/go/bin:$PATH
 fi
 
+# Rust
+if [ -f ${HOME}/.cargo/env ]; then
+  . ${HOME}/.cargo/env
+fi
+
 # bun
 if [ -d ${HOME}/.bun ]; then
   export BUN_INSTALL="$HOME/.bun"
   export PATH=$HOME/.bun/bin:$PATH
   [ -s "${HOME}/.bun/_bun" ] && . "${HOME}/.bun/_bun"
+fi
+
+# herdr
+if (( $+commands[herdr] )); then
+  source <(herdr completion zsh)
 fi

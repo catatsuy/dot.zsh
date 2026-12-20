@@ -108,3 +108,7 @@ wt() {
 
   cd "$wt_dir" || return 1
 }
+
+herdr-reset() {
+  rm -rf ~/.config/herdr/session{.json,-history.json,-backups,-snapshots}
+}

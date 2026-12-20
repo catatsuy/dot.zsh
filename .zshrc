@@ -92,3 +92,5 @@ zstyle ':completion:*:*:kill:*' insert-ids single
 
 # refs: https://github.com/oven-sh/bun/issues/7641
 # bun completions
+
+# nvm completions
